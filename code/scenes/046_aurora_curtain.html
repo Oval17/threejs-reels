@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Aurora Curtain · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Aurora Curtain    Category: SHADER
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeAuroraCurtain() {
+  const mat = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 } }, transparent: true,
+    vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader: `varying vec2 vUv; uniform float time;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);}
+      float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+        return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){
+        vec2 p = vUv;
+        float wave = n(vec2(p.x*4.0, time*0.3)) * 0.3 - 0.15;
+        float curtain = 1.0 - smoothstep(0.0, 0.35, abs(p.y - 0.5 - wave));
+        vec3 col = mix(vec3(0.1,0.8,0.5), vec3(0.5,0.2,1.0), p.x + sin(time)*0.3);
+        col *= curtain * 2.0;
+        gl_FragColor = vec4(col, curtain);
+      }`,
+  });
+  scene.add(new T.Mesh(new T.PlaneGeometry(40, 70), mat));
+  camera.position.set(0, 0, 18);
+  return (t) => { mat.uniforms.time.value = t; };
+}
+
+const tick = makeAuroraCurtain();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

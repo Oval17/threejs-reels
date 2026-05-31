@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Liquid Metal · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 22);
+
+// liquid-metal-ish: displaces icosahedron vertices with noise, shades with fresnel
+const mat = new THREE.ShaderMaterial({
+  uniforms: { time: { value: 0 } },
+  vertexShader: `
+    uniform float time;
+    varying vec3 vN; varying vec3 vP;
+    float n(vec3 p){ return sin(p.x*2.0+time)*sin(p.y*2.0+time*1.3)*sin(p.z*2.0+time*0.7); }
+    void main(){
+      vec3 p = position;
+      float d = n(p * 0.5 + time * 0.1);
+      p += normal * d * 0.8;
+      vN = normalize(normalMatrix * normal);
+      vP = (modelViewMatrix * vec4(p, 1.0)).xyz;
+      gl_Position = projectionMatrix * vec4(vP, 1.0);
+    }`,
+  fragmentShader: `
+    varying vec3 vN; varying vec3 vP; uniform float time;
+    void main(){
+      vec3 V = normalize(-vP);
+      float f = 1.0 - abs(dot(V, vN));
+      vec3 col = mix(vec3(0.1, 0.6, 1.0), vec3(1.0, 0.3, 0.7), f);
+      col += pow(f, 4.0) * 1.5;
+      gl_FragColor = vec4(col, 1.0);
+    }`,
+});
+
+const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(8, 64), mat);
+scene.add(mesh);
+
+function animate(now) {
+  const t = now * 0.001;
+  mat.uniforms.time.value = t;
+  mesh.rotation.y = t * 0.3;
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Perlin Wave · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Perlin Wave    Category: SHADER
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeNoise() {
+  const mat = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec3 vP; uniform float time;
+      // hash from book of shaders
+      float h(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+        return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}
+      void main(){
+        vec3 p = position;
+        p.z += noise(p.xy*0.3 + time*0.4) * 4.0;
+        p.z += noise(p.xy*0.1 + time*0.2) * 2.0;
+        vP = p;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0);
+      }`,
+    fragmentShader: `varying vec3 vP;
+      void main(){
+        float h = vP.z;
+        vec3 col = mix(vec3(0.1,0.0,0.4), vec3(1.0,0.4,0.8), h*0.2+0.5);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+    wireframe: true,
+  });
+  const m = new T.Mesh(new T.PlaneGeometry(40, 40, 80, 80), mat);
+  m.rotation.x = -Math.PI/2.5;
+  scene.add(m);
+  camera.position.set(0, 8, 22);
+  return (t) => { mat.uniforms.time.value = t; m.rotation.z = t * 0.05; };
+}
+
+const tick = makeNoise();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

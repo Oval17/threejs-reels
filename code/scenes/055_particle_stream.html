@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Particle Stream · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Particle Stream    Category: PARTICLES
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeStream() {
+  const N = 8000;
+  const pos = new Float32Array(N*3);
+  const ph = new Float32Array(N);
+  const col = new Float32Array(N*3);
+  const c1 = new T.Color('#22d3ee'), c2 = new T.Color('#f472b6');
+  for (let i = 0; i < N; i++) {
+    ph[i] = Math.random();
+    const c = c1.clone().lerp(c2, Math.random());
+    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  scene.add(new T.Points(geo, new T.PointsMaterial({
+    size: 0.12, vertexColors: true, blending: T.AdditiveBlending,
+    transparent: true, depthWrite: false })));
+  camera.position.set(0, 0, 24);
+  return (t) => {
+    for (let i = 0; i < N; i++) {
+      const k = (ph[i] + t * 0.1) % 1;
+      const x = (k - 0.5) * 40;
+      const y = Math.sin(x * 0.3 + t) * 4 + Math.cos(x * 0.5) * 2;
+      const z = Math.cos(x * 0.2 + t * 0.5) * 3;
+      pos[i*3] = x; pos[i*3+1] = y; pos[i*3+2] = z;
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+}
+
+const tick = makeStream();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

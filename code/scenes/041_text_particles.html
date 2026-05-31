@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Text Particles · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Text Particles    Category: PARTICLES
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeTextParticles() {
+  // Generate particle target positions from a canvas-drawn word
+  const cvs = document.createElement('canvas');
+  cvs.width = 200; cvs.height = 60;
+  const cx = cvs.getContext('2d');
+  cx.fillStyle = '#fff';
+  cx.font = 'bold 56px Inter, Arial';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.fillText('THREE.JS', 100, 30);
+  const data = cx.getImageData(0, 0, 200, 60).data;
+  const targets = [];
+  for (let y = 0; y < 60; y += 1) {
+    for (let x = 0; x < 200; x += 1) {
+      if (data[(y * 200 + x) * 4 + 3] > 128) {
+        targets.push(new T.Vector3((x - 100) * 0.12, -(y - 30) * 0.12, 0));
+      }
+    }
+  }
+  const N = Math.min(targets.length, 6000);
+  const pos = new Float32Array(N * 3);
+  const start = new Float32Array(N * 3);
+  for (let i = 0; i < N; i++) {
+    start[i*3]   = (Math.random() - 0.5) * 40;
+    start[i*3+1] = (Math.random() - 0.5) * 40;
+    start[i*3+2] = (Math.random() - 0.5) * 40;
+    pos[i*3] = start[i*3]; pos[i*3+1] = start[i*3+1]; pos[i*3+2] = start[i*3+2];
+  }
+  const col = new Float32Array(N * 3);
+  const cA = new T.Color('#22d3ee'), cB = new T.Color('#a78bfa');
+  for (let i = 0; i < N; i++) {
+    const c = cA.clone().lerp(cB, Math.random());
+    col[i*3] = c.r; col[i*3+1] = c.g; col[i*3+2] = c.b;
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  const points = new T.Points(geo,
+    new T.PointsMaterial({ size: 0.08, vertexColors: true,
+      blending: T.AdditiveBlending, transparent: true, depthWrite: false }));
+  scene.add(points);
+  camera.position.set(0, 0, 20);
+  return (t) => {
+    const k = Math.min(1, t / 3);
+    const ease = k < 0.5 ? 2*k*k : 1 - Math.pow(-2*k+2, 2)/2;
+    for (let i = 0; i < N; i++) {
+      const tgt = targets[i];
+      pos[i*3]   = start[i*3]   + (tgt.x - start[i*3])   * ease;
+      pos[i*3+1] = start[i*3+1] + (tgt.y - start[i*3+1]) * ease;
+      pos[i*3+2] = start[i*3+2] + (tgt.z - start[i*3+2]) * ease;
+    }
+    geo.attributes.position.needsUpdate = true;
+    points.rotation.y = Math.sin(t * 0.3) * 0.2;
+  };
+}
+
+const tick = makeTextParticles();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

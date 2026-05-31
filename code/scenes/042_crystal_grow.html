@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Crystal Grow · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Crystal Grow    Category: GEOMETRY
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeCrystalGrow() {
+  const N = 80;
+  const group = new T.Group();
+  const spikes = [];
+  for (let i = 0; i < N; i++) {
+    const m = new T.Mesh(
+      new T.ConeGeometry(0.25, 2, 6),
+      new T.MeshNormalMaterial({ flatShading: true })
+    );
+    // distribute on sphere
+    const phi = Math.acos(2 * Math.random() - 1);
+    const th  = Math.random() * Math.PI * 2;
+    const dir = new T.Vector3(
+      Math.sin(phi) * Math.cos(th),
+      Math.cos(phi),
+      Math.sin(phi) * Math.sin(th));
+    m.position.copy(dir.clone().multiplyScalar(2));
+    m.lookAt(dir.clone().multiplyScalar(10));
+    m.rotateX(Math.PI / 2);
+    m.userData = { dir, phase: Math.random() * Math.PI * 2 };
+    group.add(m);
+    spikes.push(m);
+  }
+  scene.add(group);
+  // core
+  scene.add(new T.Mesh(new T.IcosahedronGeometry(2, 1),
+    new T.MeshNormalMaterial({ flatShading: true })));
+  camera.position.set(0, 0, 18);
+  return (t) => {
+    for (const s of spikes) {
+      const k = 1 + Math.sin(t * 1.5 + s.userData.phase) * 0.8;
+      s.scale.set(k, k, k);
+    }
+    group.rotation.y = t * 0.2;
+    group.rotation.x = Math.sin(t * 0.3) * 0.3;
+  };
+}
+
+const tick = makeCrystalGrow();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

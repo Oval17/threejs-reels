@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Glass Marbles · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Glass Marbles    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeMarbles() {
+  const N = 30;
+  const marbles = [];
+  for (let i = 0; i < N; i++) {
+    const m = new T.Mesh(
+      new T.SphereGeometry(0.5 + Math.random()*0.4, 24, 24),
+      new T.MeshPhysicalMaterial({
+        color: new T.Color().setHSL(Math.random(), 0.6, 0.6),
+        transmission: 0.8, roughness: 0.1, metalness: 0.0,
+        transparent: true, opacity: 0.85, clearcoat: 1.0,
+      })
+    );
+    m.position.set((Math.random()-0.5)*15, (Math.random()-0.5)*12, (Math.random()-0.5)*10);
+    m.userData = { vy: (Math.random()-0.5)*2, vx: (Math.random()-0.5)*1.5 };
+    scene.add(m); marbles.push(m);
+  }
+  const l1 = new T.PointLight(0xffffff, 1, 30); l1.position.set(10,10,10); scene.add(l1);
+  const l2 = new T.PointLight(0xf472b6, 0.8, 30); l2.position.set(-10,-10,10); scene.add(l2);
+  scene.add(new T.AmbientLight(0x222244, 0.3));
+  camera.position.set(0, 0, 16);
+  return (t, dt) => {
+    for (const m of marbles) {
+      m.position.y += m.userData.vy * dt;
+      m.position.x += m.userData.vx * dt;
+      if (Math.abs(m.position.y) > 6) m.userData.vy *= -1;
+      if (Math.abs(m.position.x) > 8) m.userData.vx *= -1;
+      m.rotation.y += dt;
+    }
+  };
+}
+
+const tick = makeMarbles();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

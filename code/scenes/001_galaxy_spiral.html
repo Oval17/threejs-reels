@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Galaxy Spiral · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Galaxy Spiral    Category: PARTICLES
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeGalaxy() {
+  const N = 30000;
+  const pos = new Float32Array(N * 3);
+  const col = new Float32Array(N * 3);
+  const inner = new T.Color('#ff6030'), outer = new T.Color('#1b3984');
+  for (let i = 0; i < N; i++) {
+    const r = Math.pow(Math.random(), 0.6) * 28;
+    const branch = (i % 5) / 5 * Math.PI * 2;
+    const spin = r * 0.5;
+    const a = branch + spin;
+    const ox = rndS(0.3) * r * 0.15;
+    const oy = rndS(0.3) * r * 0.05;
+    const oz = rndS(0.3) * r * 0.15;
+    pos[i*3] = Math.cos(a) * r + ox;
+    pos[i*3+1] = oy;
+    pos[i*3+2] = Math.sin(a) * r + oz;
+    const t = r / 28;
+    const c = inner.clone().lerp(outer, t);
+    col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b;
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  const mat = new T.PointsMaterial({ size: 0.12, vertexColors: true, blending: T.AdditiveBlending,
+    transparent: true, depthWrite: false, sizeAttenuation: true });
+  const p = new T.Points(geo, mat);
+  scene.add(p);
+  camera.position.set(0, 18, 38);
+  return (t) => {
+    p.rotation.y = t * 0.15;
+    camera.position.x = Math.sin(t * 0.08) * 38;
+    camera.position.z = Math.cos(t * 0.08) * 38;
+    camera.position.y = 14 + Math.sin(t * 0.2) * 6;
+    camera.lookAt(0,0,0);
+  };
+}
+
+const tick = makeGalaxy();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

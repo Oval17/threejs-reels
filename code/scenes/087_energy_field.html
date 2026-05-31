@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Energy Field · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Energy Field    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeEnergyField() {
+  const N = 80;
+  const geo = new T.BufferGeometry();
+  const pos = new Float32Array(N * 6);
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const lines = new T.LineSegments(geo,
+    new T.LineBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.8 }));
+  scene.add(lines);
+  camera.position.set(0, 0, 18);
+  return (t) => {
+    for (let i = 0; i < N; i++) {
+      const a = i / N * Math.PI * 2;
+      const r1 = 5 + Math.sin(t*2 + i)*1.5;
+      const r2 = 8 + Math.cos(t*1.5 + i)*1.5;
+      pos[i*6]   = Math.cos(a)*r1; pos[i*6+1] = Math.sin(a)*r1; pos[i*6+2] = 0;
+      pos[i*6+3] = Math.cos(a+0.5)*r2; pos[i*6+4] = Math.sin(a+0.5)*r2; pos[i*6+5] = Math.sin(t+i)*2;
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+}
+
+const tick = makeEnergyField();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Lightning Bolts · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Lightning Bolts    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeLightning() {
+  const group = new T.Group();
+  scene.add(group);
+  const bolts = [];
+  function spawn() {
+    bolts.forEach(b => group.remove(b));
+    bolts.length = 0;
+    const startX = (Math.random() - 0.5) * 8;
+    function branch(x, y, depth) {
+      if (depth > 18 || y < -10) return;
+      const dx = (Math.random() - 0.5) * 1.6;
+      const dy = -0.6 - Math.random() * 0.6;
+      const geo = new T.BufferGeometry();
+      geo.setAttribute('position', new T.Float32BufferAttribute([x, y, 0, x + dx, y + dy, 0], 3));
+      const m = new T.LineBasicMaterial({ color: 0xc4b5fd, transparent: true, opacity: 1,
+        blending: T.AdditiveBlending });
+      const line = new T.Line(geo, m);
+      group.add(line); bolts.push(line);
+      branch(x + dx, y + dy, depth + 1);
+      if (Math.random() < 0.18) branch(x + dx, y + dy, depth + 2);
+    }
+    branch(startX, 12, 0);
+  }
+  let nextSpawn = 0;
+  camera.position.set(0, 0, 16);
+  return (t) => {
+    if (t > nextSpawn) {
+      spawn();
+      nextSpawn = t + 0.4 + Math.random() * 0.6;
+    }
+    bolts.forEach(b => { b.material.opacity = Math.max(0, b.material.opacity - 0.04); });
+  };
+}
+
+const tick = makeLightning();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

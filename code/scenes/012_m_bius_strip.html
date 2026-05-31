@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Möbius Strip · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Möbius Strip    Category: GEOMETRY
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeMobius() {
+  class Mobius extends T.ParametricBufferGeometry {
+    constructor() {
+      super((u, v, target) => {
+        u = u * Math.PI * 2;
+        v = (v - 0.5) * 2;
+        const x = (1 + 0.5 * v * Math.cos(u/2)) * Math.cos(u);
+        const y = (1 + 0.5 * v * Math.cos(u/2)) * Math.sin(u);
+        const z = 0.5 * v * Math.sin(u/2);
+        target.set(x*6, y*6, z*6);
+      }, 200, 20);
+    }
+  }
+  const geo = new Mobius();
+  const mat = new T.MeshNormalMaterial({ wireframe: false, side: T.DoubleSide, flatShading: true });
+  const m = new T.Mesh(geo, mat);
+  scene.add(m);
+  const wire = new T.Mesh(geo, new T.MeshBasicMaterial({ color: 0xffffff, wireframe: true, opacity: 0.2, transparent: true }));
+  scene.add(wire);
+  camera.position.set(0, 5, 22);
+  return (t) => { m.rotation.x = t * 0.4; m.rotation.y = t * 0.3; wire.rotation.x = t * 0.4; wire.rotation.y = t * 0.3; };
+}
+
+const tick = makeMobius();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

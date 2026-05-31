@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Glitch Wormhole · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Glitch Wormhole    Category: SHADER
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeWormhole() {
+  const mat = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec2 vUv;
+      void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `
+      varying vec2 vUv; uniform float time;
+      // chromatic aberration via offset uvs
+      float pat(vec2 p, float ofs){
+        p -= 0.5;
+        float r = length(p);
+        float a = atan(p.y, p.x);
+        float u = a/6.2831 + 0.5;
+        float v = 1.0/(r + 0.001) + time + ofs;
+        float c = sin(u*40.0)*0.5 + 0.5;
+        float c2 = sin(v*3.0)*0.5 + 0.5;
+        float vignette = smoothstep(0.0, 0.5, r);
+        return c * c2 * vignette;
+      }
+      void main(){
+        float r = pat(vUv, 0.0);
+        float g = pat(vUv, 0.15);
+        float b = pat(vUv, 0.30);
+        vec3 col = vec3(r, g, b);
+        // glitch lines
+        float gl = step(0.97, fract(vUv.y * 50.0 + time * 4.0));
+        col += gl * 0.3;
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  const m = new T.Mesh(new T.PlaneGeometry(40, 70), mat);
+  scene.add(m);
+  camera.position.set(0, 0, 18);
+  return (t) => { mat.uniforms.time.value = t; };
+}
+
+const tick = makeWormhole();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Logo Morph · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Logo Morph    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeLogo() {
+  // build "particles forming text" — we approximate with shape sampler
+  const N = 8000;
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) {
+    // tetrahedral arrangement
+    const r = 5 + Math.random()*2;
+    const phi = Math.acos(2*Math.random()-1), th = Math.random()*Math.PI*2;
+    pos[i*3] = r*Math.sin(phi)*Math.cos(th);
+    pos[i*3+1] = r*Math.cos(phi);
+    pos[i*3+2] = r*Math.sin(phi)*Math.sin(th);
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const mat = new T.PointsMaterial({ size: 0.12, color: 0xa78bfa,
+    blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  const p = new T.Points(geo, mat);
+  scene.add(p);
+  // ring of cubes around
+  const ringGroup = new T.Group();
+  for (let i = 0; i < 16; i++) {
+    const a = i/16 * Math.PI*2;
+    const m = new T.Mesh(new T.BoxGeometry(0.8,0.8,0.8),
+      new T.MeshBasicMaterial({ color: new T.Color().setHSL(i/16,0.7,0.6) }));
+    m.position.set(Math.cos(a)*10, 0, Math.sin(a)*10);
+    ringGroup.add(m);
+  }
+  scene.add(ringGroup);
+  camera.position.set(0,0,22);
+  return (t) => {
+    p.rotation.y = t * 0.4; p.rotation.x = t * 0.2;
+    ringGroup.rotation.y = -t * 0.3;
+    ringGroup.children.forEach((m,i) => { m.rotation.x = t + i; m.rotation.y = t; });
+  };
+}
+
+const tick = makeLogo();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cosmic Horizon · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Cosmic Horizon    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeCosmicHorizon() {
+  scene.add(makePoints(8000, 50, 0xffffff, 0.05));
+  // central glow
+  const glow = new T.Mesh(new T.SphereGeometry(3, 32, 32),
+    new T.ShaderMaterial({
+      uniforms: { time: { value: 0 } }, transparent: true,
+      vertexShader: `varying vec3 vN; varying vec3 vP;
+        void main(){vN=normalize(normalMatrix*normal); vec4 mv=modelViewMatrix*vec4(position,1.0); vP=mv.xyz;
+          gl_Position=projectionMatrix*mv;}`,
+      fragmentShader: `varying vec3 vN; varying vec3 vP; uniform float time;
+        void main(){
+          vec3 V = normalize(-vP);
+          float f = pow(1.0 - abs(dot(V, vN)), 2.0);
+          vec3 col = mix(vec3(0.5,0.2,1.0), vec3(0.2,0.8,1.0), f + sin(time)*0.2);
+          gl_FragColor = vec4(col, f);
+        }`,
+    }));
+  scene.add(glow);
+  camera.position.set(0, 0, 20);
+  return (t) => { glow.material.uniforms.time.value = t; glow.rotation.y = t * 0.2; };
+}
+
+const tick = makeCosmicHorizon();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

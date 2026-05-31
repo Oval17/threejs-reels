@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Saturn Rings · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Saturn Rings    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeSaturn() {
+  const planet = new T.Mesh(new T.SphereGeometry(4, 32, 32),
+    new T.ShaderMaterial({
+      uniforms: { time: { value: 0 } },
+      vertexShader: `varying vec3 vP; void main(){vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+      fragmentShader: `varying vec3 vP; uniform float time;
+        void main(){
+          float band = sin(vP.y*4.0 + time*0.5);
+          vec3 col = mix(vec3(0.8,0.5,0.2), vec3(0.5,0.3,0.1), band*0.5+0.5);
+          gl_FragColor = vec4(col, 1.0);
+        }`,
+    }));
+  scene.add(planet);
+  // rings
+  for (let i = 0; i < 4; i++) {
+    const r = new T.Mesh(new T.RingGeometry(5 + i*0.6, 5.5 + i*0.6, 64),
+      new T.MeshBasicMaterial({ color: new T.Color().setHSL(0.1, 0.6, 0.5 + i*0.05), side: T.DoubleSide,
+        transparent: true, opacity: 0.7 }));
+    r.rotation.x = -Math.PI/2.3;
+    scene.add(r);
+  }
+  scene.add(makePoints(2500, 35, 0xffffff, 0.04));
+  camera.position.set(0, 4, 18);
+  camera.lookAt(0,0,0);
+  return (t) => { planet.rotation.y = t * 0.2; planet.material.uniforms.time.value = t; };
+}
+
+const tick = makeSaturn();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

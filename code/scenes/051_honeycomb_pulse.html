@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Honeycomb Pulse · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Honeycomb Pulse    Category: SHADER
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeHoneycomb() {
+  const mat = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}`,
+    fragmentShader: `varying vec2 vUv; uniform float time;
+      vec2 hex(vec2 p){
+        vec2 q = vec2(p.x*2.0*0.5773, p.y + p.x*0.5773);
+        vec2 pi = floor(q); vec2 pf = fract(q);
+        return vec2(mod(pi.x + pi.y, 3.0), length(pf - 0.5));
+      }
+      void main(){
+        vec2 p = (vUv - 0.5) * 20.0;
+        vec2 h = hex(p);
+        float pulse = sin(time*2.0 + h.x*2.0) * 0.5 + 0.5;
+        float r = step(0.4, 1.0 - h.y) * pulse;
+        vec3 col = mix(vec3(0.02,0.0,0.1), vec3(0.5,0.0,1.0), pulse);
+        col += r * vec3(1.0, 0.7, 0.0);
+        gl_FragColor = vec4(col, 1.0);
+      }`,
+  });
+  scene.add(new T.Mesh(new T.PlaneGeometry(40, 70), mat));
+  camera.position.set(0, 0, 18);
+  return (t) => { mat.uniforms.time.value = t; };
+}
+
+const tick = makeHoneycomb();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

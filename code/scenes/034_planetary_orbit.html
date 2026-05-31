@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Planetary Orbit · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Planetary Orbit    Category: OBJECT
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeOrbit() {
+  const sun = new T.Mesh(new T.SphereGeometry(3, 32, 32),
+    new T.MeshBasicMaterial({ color: 0xfbbf24 }));
+  scene.add(sun);
+  const planets = [];
+  const colors = [0x67e8f9, 0xf472b6, 0xa78bfa, 0x10b981];
+  for (let i = 0; i < 4; i++) {
+    const orb = new T.Group();
+    const p = new T.Mesh(new T.SphereGeometry(0.8 + i*0.2, 32, 32),
+      new T.MeshBasicMaterial({ color: colors[i] }));
+    p.position.set(6 + i * 3, 0, 0);
+    orb.add(p);
+    // ring of dots = orbit path
+    const ringGeo = new T.RingGeometry(6 + i*3 - 0.02, 6 + i*3 + 0.02, 64);
+    const ring = new T.Mesh(ringGeo, new T.MeshBasicMaterial({ color: 0x555, side: T.DoubleSide }));
+    ring.rotation.x = -Math.PI/2;
+    scene.add(ring);
+    orb.userData = { speed: 0.5 / (i+1) };
+    scene.add(orb);
+    planets.push(orb);
+  }
+  scene.add(makePoints(2000, 40, 0xffffff, 0.05));
+  camera.position.set(0, 12, 22);
+  camera.lookAt(0,0,0);
+  return (t) => {
+    planets.forEach(p => p.rotation.y = t * p.userData.speed * 2);
+    sun.rotation.y = t * 0.5;
+  };
+}
+
+const tick = makeOrbit();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

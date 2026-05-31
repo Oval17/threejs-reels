@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Final Fireworks · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Final Fireworks    Category: PARTICLES
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeFinalFireworks() {
+  const groups = [];
+  const colors = ['#f472b6','#22d3ee','#fbbf24','#a78bfa','#10b981','#f97316','#ffffff'];
+  for (let b = 0; b < 12; b++) {
+    const N = 400;
+    const v = new Float32Array(N*3), p = new Float32Array(N*3);
+    for (let i = 0; i < N; i++) {
+      const phi = Math.acos(2*Math.random()-1), th = Math.random()*Math.PI*2;
+      const sp = 6 + Math.random()*4;
+      v[i*3] = sp*Math.sin(phi)*Math.cos(th);
+      v[i*3+1] = sp*Math.cos(phi);
+      v[i*3+2] = sp*Math.sin(phi)*Math.sin(th);
+    }
+    const center = new T.Vector3((Math.random()-0.5)*12, (Math.random()-0.5)*8, (Math.random()-0.5)*4);
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.BufferAttribute(p, 3));
+    const m = new T.PointsMaterial({ size: 0.18, color: colors[b%colors.length],
+      blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+    scene.add(new T.Points(geo, m));
+    groups.push({ v, p, geo, m, center, when: b * 0.7 });
+  }
+  camera.position.set(0, 0, 22);
+  return (t) => {
+    for (const g of groups) {
+      const age = (t - g.when) % 3.5;
+      if (age < 0) { g.m.opacity = 0; continue; }
+      g.m.opacity = Math.max(0, 1 - age / 2.5);
+      const N = g.v.length / 3;
+      for (let i = 0; i < N; i++) {
+        g.p[i*3]   = g.center.x + g.v[i*3] * age;
+        g.p[i*3+1] = g.center.y + (g.v[i*3+1] - age * 4) * age;
+        g.p[i*3+2] = g.center.z + g.v[i*3+2] * age;
+      }
+      g.geo.attributes.position.needsUpdate = true;
+    }
+  };
+}
+
+const tick = makeFinalFireworks();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

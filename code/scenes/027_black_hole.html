@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Black Hole · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Black Hole    Category: SHADER
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeBlackHole() {
+  // dark center
+  const core = new T.Mesh(new T.SphereGeometry(2, 32, 32),
+    new T.MeshBasicMaterial({ color: 0x000000 }));
+  scene.add(core);
+  // accretion disk shader
+  const mat = new T.ShaderMaterial({
+    uniforms: { time: { value: 0 } }, transparent: true, side: T.DoubleSide,
+    vertexShader: `varying vec2 vUv; void main(){ vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+    fragmentShader: `varying vec2 vUv; uniform float time;
+      void main(){
+        vec2 p = vUv - 0.5;
+        float d = length(p);
+        float a = atan(p.y, p.x);
+        float swirl = sin(a*4.0 + d*30.0 - time*4.0);
+        float intensity = smoothstep(0.5, 0.15, d) * smoothstep(0.06, 0.10, d);
+        vec3 col = mix(vec3(1.0,0.5,0.1), vec3(1.0,1.0,0.6), swirl*0.5+0.5);
+        gl_FragColor = vec4(col, intensity);
+      }`,
+  });
+  const disk = new T.Mesh(new T.PlaneGeometry(20, 20), mat);
+  disk.rotation.x = -Math.PI / 2.2;
+  scene.add(disk);
+  scene.add(makePoints(2500, 30, 0xffffff, 0.05));
+  camera.position.set(0, 3, 14);
+  camera.lookAt(0,0,0);
+  return (t) => { mat.uniforms.time.value = t; disk.rotation.z = t * 0.4; camera.position.x = Math.sin(t * 0.1) * 14; camera.position.z = Math.cos(t * 0.1) * 14; camera.lookAt(0,0,0); };
+}
+
+const tick = makeBlackHole();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>

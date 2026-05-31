@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Comet Trail · Three.js</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #050514; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// Scene: Comet Trail    Category: PARTICLES
+// Generated from threejs-reels project. MIT.
+
+const T = THREE;
+const canvas = document.getElementById('c');
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x050514, 1);
+
+let scene = new T.Scene();
+let camera = new T.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 2000);
+camera.position.set(0, 0, 30);
+
+const rnd  = (a, b) => a + Math.random() * (b - a);
+const rndS = (a)    => (Math.random() - 0.5) * 2 * a;
+
+function makePoints(N, range, color, size) {
+  const pos = new Float32Array(N*3);
+  for (let i = 0; i < N; i++) { pos[i*3]=rndS(range); pos[i*3+1]=rndS(range); pos[i*3+2]=rndS(range); }
+  const g = new T.BufferGeometry();
+  g.setAttribute('position', new T.BufferAttribute(pos, 3));
+  const m = new T.PointsMaterial({ size, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false });
+  return new T.Points(g, m);
+}
+
+function makeComet() {
+  const TAIL = 200;
+  const pos = new Float32Array(TAIL * 3);
+  const col = new Float32Array(TAIL * 3);
+  for (let i = 0; i < TAIL; i++) {
+    const f = i / TAIL;
+    col[i*3] = 1; col[i*3+1] = 0.8 - f*0.6; col[i*3+2] = 0.4 - f*0.3;
+  }
+  const geo = new T.BufferGeometry();
+  geo.setAttribute('position', new T.BufferAttribute(pos, 3));
+  geo.setAttribute('color', new T.BufferAttribute(col, 3));
+  scene.add(new T.Points(geo, new T.PointsMaterial({
+    size: 0.4, vertexColors: true, blending: T.AdditiveBlending,
+    transparent: true, depthWrite: false })));
+  // ambient stars
+  scene.add(makePoints(2000, 30, 0xffffff, 0.05));
+  const history = [];
+  camera.position.set(0, 0, 22);
+  return (t) => {
+    const x = Math.cos(t * 0.6) * 10;
+    const y = Math.sin(t * 0.6) * 6;
+    const z = Math.sin(t * 0.3) * 4;
+    history.unshift([x, y, z]);
+    if (history.length > TAIL) history.length = TAIL;
+    for (let i = 0; i < history.length; i++) {
+      pos[i*3] = history[i][0]; pos[i*3+1] = history[i][1]; pos[i*3+2] = history[i][2];
+    }
+    geo.attributes.position.needsUpdate = true;
+  };
+}
+
+const tick = makeComet();
+
+let last = performance.now();
+function animate(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const t  = now * 0.001;
+  if (tick) tick(t, dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(animate);
+}
+requestAnimationFrame(animate);
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+});
+</script>
+</body>
+</html>
