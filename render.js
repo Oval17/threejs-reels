@@ -2,12 +2,12 @@
 /**
  * Three.js Reels  ·  bulk renderer
  *
- * Renders 36 scenes from threejs-reels.html in two aspect ratios:
+ * Renders 100 scenes from threejs-reels.html in two aspect ratios:
  *   portrait  → 1080×1920  (Reels/Shorts/TikTok)
  *   landscape → 1920×1080  (YouTube long-form, Twitter, desktop)
  *
  * Usage:
- *   node render.js                       # both aspects, all 36
+ *   node render.js                       # both aspects, all 100
  *   node render.js --portrait            # portrait only
  *   node render.js --landscape           # landscape only
  *   node render.js --portrait 0          # just scene 1, portrait only

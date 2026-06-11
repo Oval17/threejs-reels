@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Three.js Reels · bulk renderer
-# By default renders all 36 scenes in BOTH portrait (1080×1920) and landscape (1920×1080).
+# By default renders all 100 scenes in BOTH portrait (1080×1920) and landscape (1920×1080).
 #
 #   ./render.sh                  # everything
 #   ./render.sh --portrait       # 9:16 only
